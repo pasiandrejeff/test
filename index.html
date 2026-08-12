@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Swipe Demo</title>
+<style>
+  :root {
+    --bg-top: #ff7a7a;
+    --bg-bottom: #ffb199;
+    --card-radius: 20px;
+    --like: #4fd67a;
+    --nope: #ff5c5c;
+    --super: #4fa8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  body {
+    background: linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  h1 {
+    color: #fff;
+    font-size: 22px;
+    letter-spacing: 1px;
+    margin: 0 0 18px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .stage {
+    position: relative;
+    width: min(90vw, 340px);
+    height: min(70vh, 500px);
+  }
+  .card {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--card-radius);
+    background: #fff;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    will-change: transform;
+    transition: transform 0.35s cubic-bezier(.2,.9,.3,1), opacity 0.35s ease;
+    cursor: grab;
+    touch-action: none;
+  }
+  .card:active { cursor: grabbing; }
+  .card .photo {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+  }
+  .card .shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.05) 45%, rgba(0,0,0,0) 65%);
+  }
+  .card .info {
+    position: relative;
+    padding: 20px;
+    color: #fff;
+    z-index: 2;
+  }
+  .card .info .name {
+    font-size: 26px;
+    font-weight: 700;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .card .info .age { font-size: 18px; font-weight: 400; opacity: 0.9; }
+  .card .info .bio { font-size: 14px; opacity: 0.9; margin-top: 4px; }
+  .stamp {
+    position: absolute;
+    top: 32px;
+    padding: 6px 14px;
+    border: 4px solid;
+    border-radius: 10px;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: 0;
+    z-index: 3;
+    transform: rotate(-18deg);
+  }
+  .stamp.like { left: 24px; color: var(--like); border-color: var(--like); transform: rotate(-18deg); }
+  .stamp.nope { right: 24px; color: var(--nope); border-color: var(--nope); transform: rotate(18deg); }
+
+  .controls {
+    display: flex;
+    gap: 22px;
+    margin-top: 26px;
+  }
+  .btn {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: none;
+    background: #fff;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .btn:active { transform: scale(0.88); }
+  .btn.nope { color: var(--nope); }
+  .btn.like { color: var(--like); }
+  .btn.undo { color: #f6c945; width: 46px; height: 46px; font-size: 18px; }
+  .btn.super { color: var(--super); width: 46px; height: 46px; font-size: 18px; }
+
+  .empty {
+    color: #fff;
+    text-align: center;
+    font-size: 16px;
+    opacity: 0.9;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .empty button {
+    padding: 10px 18px;
+    border-radius: 20px;
+    border: none;
+    background: #fff;
+    color: #ff5c5c;
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+  <h1>SWIPE DEMO</h1>
+  <div class="stage" id="stage">
+    <div class="empty" id="empty">
+      <div>You're all caught up 🎉</div>
+      <button id="resetBtn">Start Over</button>
+    </div>
+  </div>
+  <div class="controls">
+    <button class="btn undo" id="undoBtn" title="Undo">↺</button>
+    <button class="btn nope" id="nopeBtn" title="Nope">✕</button>
+    <button class="btn super" id="superBtn" title="Super Like">★</button>
+    <button class="btn like" id="likeBtn" title="Like">♥</button>
+  </div>
+
+<script>
+(function () {
+  const profiles = [
+    { name: "Aria", age: 27, bio: "Chasing sunsets and good coffee.", color: "e17055" },
+    { name: "Leo", age: 31, bio: "Dog dad. Amateur chef.", color: "6c5ce7" },
+    { name: "Maya", age: 24, bio: "Books, hiking, and bad puns.", color: "00b894" },
+    { name: "Sam", age: 29, bio: "Musician. Always down for tacos.", color: "0984e3" },
+    { name: "Nora", age: 26, bio: "Traveler collecting passport stamps.", color: "fd79a8" },
+    { name: "Kai", age: 33, bio: "Surfer. Sunrise > sunset.", color: "fdcb6e" },
+  ];
+
+  const stage = document.getElementById("stage");
+  const emptyEl = document.getElementById("empty");
+  const undoBtn = document.getElementById("undoBtn");
+  const nopeBtn = document.getElementById("nopeBtn");
+  const likeBtn = document.getElementById("likeBtn");
+  const superBtn = document.getElementById("superBtn");
+  const resetBtn = document.getElementById("resetBtn");
+
+  let deck = [];
+  let history = [];
+  let cardEls = [];
+
+  function photoUrl(p) {
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='400' height='600'>
+      <rect width='100%' height='100%' fill='#${p.color}'/>
+      <text x='50%' y='50%' font-size='140' fill='rgba(255,255,255,0.35)' text-anchor='middle' dominant-baseline='middle' font-family='sans-serif'>${p.name[0]}</text>
+    </svg>`;
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  }
+
+  function buildDeck() {
+    stage.querySelectorAll(".card").forEach(c => c.remove());
+    deck = profiles.map((p, i) => ({ ...p, id: i }));
+    history = [];
+    cardEls = [];
+    deck.forEach(renderCard);
+    updateStack();
+    emptyEl.style.display = "none";
+  }
+
+  function renderCard(p) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.id = p.id;
+    card.innerHTML = `
+      <div class="photo" style="background-image:url('${photoUrl(p)}')"></div>
+      <div class="shade"></div>
+      <div class="stamp like">LIKE</div>
+      <div class="stamp nope">NOPE</div>
+      <div class="info">
+        <div class="name">${p.name}<span class="age">${p.age}</span></div>
+        <div class="bio">${p.bio}</div>
+      </div>
+    `;
+    stage.insertBefore(card, emptyEl);
+    attachDrag(card);
+    cardEls.unshift(card);
+    return card;
+  }
+
+  function updateStack() {
+    const visible = cardEls.slice(-3).reverse();
+    visible.forEach((el, idx) => {
+      el.style.zIndex = 10 - idx;
+      if (!el.dragging) {
+        const scale = 1 - idx * 0.04;
+        const y = idx * 10;
+        el.style.transform = `translateY(${y}px) scale(${scale})`;
+        el.style.opacity = idx < 3 ? 1 : 0;
+      }
+    });
+    if (cardEls.length === 0) {
+      emptyEl.style.display = "flex";
+    } else {
+      emptyEl.style.display = "none";
+    }
+  }
+
+  function attachDrag(card) {
+    let startX, startY, dx, dy, dragging = false;
+
+    function pointerDown(e) {
+      if (cardEls[cardEls.length - 1] !== card) return;
+      dragging = true;
+      card.dragging = true;
+      card.style.transition = "none";
+      const point = e.touches ? e.touches[0] : e;
+      startX = point.clientX;
+      startY = point.clientY;
+      window.addEventListener("mousemove", pointerMove);
+      window.addEventListener("mouseup", pointerUp);
+      window.addEventListener("touchmove", pointerMove, { passive: false });
+      window.addEventListener("touchend", pointerUp);
+    }
+
+    function pointerMove(e) {
+      if (!dragging) return;
+      if (e.cancelable) e.preventDefault();
+      const point = e.touches ? e.touches[0] : e;
+      dx = point.clientX - startX;
+      dy = point.clientY - startY;
+      const rot = dx / 12;
+      card.style.transform = `translate(${dx}px, ${dy}px) rotate(${rot}deg)`;
+      const likeStamp = card.querySelector(".stamp.like");
+      const nopeStamp = card.querySelector(".stamp.nope");
+      const strength = Math.min(Math.abs(dx) / 100, 1);
+      if (dx > 0) {
+        likeStamp.style.opacity = strength;
+        nopeStamp.style.opacity = 0;
+      } else {
+        nopeStamp.style.opacity = strength;
+        likeStamp.style.opacity = 0;
+      }
+    }
+
+    function pointerUp() {
+      if (!dragging) return;
+      dragging = false;
+      card.dragging = false;
+      window.removeEventListener("mousemove", pointerMove);
+      window.removeEventListener("mouseup", pointerUp);
+      window.removeEventListener("touchmove", pointerMove);
+      window.removeEventListener("touchend", pointerUp);
+      card.style.transition = "";
+
+      const threshold = 100;
+      if (dx > threshold) {
+        commitSwipe(card, "right");
+      } else if (dx < -threshold) {
+        commitSwipe(card, "left");
+      } else {
+        card.style.transform = "";
+        card.querySelector(".stamp.like").style.opacity = 0;
+        card.querySelector(".stamp.nope").style.opacity = 0;
+      }
+    }
+
+    card.addEventListener("mousedown", pointerDown);
+    card.addEventListener("touchstart", pointerDown, { passive: true });
+  }
+
+  function commitSwipe(card, dir, silent) {
+    if (cardEls[cardEls.length - 1] !== card) return;
+    const flyX = dir === "right" ? window.innerWidth : -window.innerWidth;
+    const rot = dir === "right" ? 30 : -30;
+    card.style.transform = `translate(${flyX}px, -40px) rotate(${rot}deg)`;
+    card.style.opacity = "0";
+    if (!silent) {
+      const id = Number(card.dataset.id);
+      const profile = profiles.find(p => p.id === id);
+      history.push({ profile, dir });
+    }
+    cardEls.pop();
+    setTimeout(() => card.remove(), 350);
+    updateStack();
+  }
+
+  function swipeTop(dir) {
+    const card = cardEls[cardEls.length - 1];
+    if (!card) return;
+    commitSwipe(card, dir);
+  }
+
+  function undo() {
+    if (history.length === 0) return;
+    const last = history.pop();
+    const card = renderCard(last.profile);
+    card.style.transition = "none";
+    const flyX = last.dir === "right" ? window.innerWidth : -window.innerWidth;
+    const rot = last.dir === "right" ? 30 : -30;
+    card.style.transform = `translate(${flyX}px, -40px) rotate(${rot}deg)`;
+    card.style.opacity = "0";
+    requestAnimationFrame(() => {
+      card.style.transition = "";
+      card.style.transform = "";
+      card.style.opacity = "1";
+      updateStack();
+    });
+  }
+
+  likeBtn.addEventListener("click", () => swipeTop("right"));
+  nopeBtn.addEventListener("click", () => swipeTop("left"));
+  superBtn.addEventListener("click", () => swipeTop("right"));
+  undoBtn.addEventListener("click", undo);
+  resetBtn.addEventListener("click", buildDeck);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") swipeTop("right");
+    if (e.key === "ArrowLeft") swipeTop("left");
+    if (e.key === "z" || e.key === "Z") undo();
+  });
+
+  buildDeck();
+})();
+</script>
+</body>
+</html>
